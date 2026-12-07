@@ -22,6 +22,7 @@ The oss-packages domain is being built inside CDP as a new, independent capabili
 | CVSS scoring strategy                          | decided (v4 numeric scoring deferred) |
 | `has_critical_vulnerability` semantics         | decided                               |
 | `advisory_affected_ranges` uniqueness scope    | decided                               |
+| packages, repos and package_repos soft delete  | decided (Postgres readers pending)    |
 | Per-source ingestion strategies                | decided (Sonatype API access pending) |
 | Source of truth: deps.dev vs registries / OSV  | decided                               |
 | deps.dev coverage and gaps                     | decided                               |
@@ -382,6 +383,26 @@ Two duplication problems surfaced in Tinybird for `advisory_affected_ranges` (CM
 - **Rollout note**: the `deletedAt IS NULL` filter only stops _new_ duplicates. Zombie rows already replicated into Tinybird under the old hard-delete + reinsert path have no surviving Postgres row to emit a `deleted_at` update from, so they keep reading as `deletedAt IS NULL` forever. Deploying this fix must be paired with a one-time truncate + full Sequin resnapshot of the `advisoryAffectedRanges` datasource from the live Postgres table, or the existing false-positive vulnerable ranges persist.
 
 **Decided**: 2026-07-20
+
+---
+
+### packages, repos and package_repos soft delete
+
+Hard deletes in packages-db never reach Tinybird, for the same reason as Problem A above: the datasources keep only `$.record.*` from Sequin events in a `ReplacingMergeTree`, so the last live version of a deleted row stays there. By 2026-12 this had left 92,581 `packageRepos` links on 45,044 mixed-case GitHub repos that `V1784718693` merged away in Postgres (linuxfoundation/lfx-cdp-insights-ops#1282).
+
+**Decided:**
+
+- `packages`, `repos` and `package_repos` have a nullable `deleted_at` (`V1796529553`). NULL means live. It replicates as `deletedAt` on `ossPackages`, `repos` and `packageRepos`.
+- No writer may `DELETE` from these tables. `removeDeclaredPackageRepo` and `deleteMavenPackageRepoLinks` set `deleted_at` through `softDeletePackageReposSql` (`services/libs/data-access-layer/src/packages/repoConfidence.ts`); the cargo prune does the same update inline with `nextPackageRepoVersion`.
+- Every soft delete must move the datasource's version column (`verifiedAt`, `updatedAt`, `lastSyncedAt`), so the deleted version wins when Tinybird merges the row. For `package_repos` the bump is `GREATEST(clock_timestamp(), verified_at + 1 ms)` (`nextPackageRepoVersion`), not `NOW()`: a delete and a revive in one transaction would both get the transaction's `NOW()`.
+- The `(package_id, repo_id)` unique key stays. A re-declared link hits `ON CONFLICT` on the dead row; `KEEP_HIGHEST_CONFLICT_UPDATE` treats a dead row as absent, takes the new claim wholesale and clears `deleted_at`.
+- Live-only scoring: the competing-GitHub check (`competingGithubRepoExpr`, `rescore_package_repo_confidence` from `V1796529554`) counts only live links, so removing a package's GitHub link lifts the non-GitHub penalty on the links left. Rescores skip dead rows.
+- Postgres readers of `package_repos` read the `package_repos_live` view (`WHERE deleted_at IS NULL`). Writers and the rescore stay on the base table, because a re-declared link must find its dead row. `SELECT *` views fix their column list at creation, so a column added to `package_repos` later needs the view recreated.
+- Tinybird keeps deleted rows with `deletedAt` set, including `ossPackages_enriched_ds`. The plain pipes `packageRepos_live`, `repos_live` and `ossPackages_enriched_live` drop them, and the score pipes read those. They don't use `FINAL`, so until Tinybird merges a row's versions, the older live version of a deleted row can still match.
+- **Pending:** nothing soft-deletes `packages` or `repos` yet. The first writer that does must, in the same change, add a live-rows view for that table, move its Postgres readers to it, and make its upserts clear `deleted_at` on re-ingest. Until then a soft-deleted package or repo would still be served by the API and workers.
+- **Rollout note:** like `advisoryAffectedRanges`, rows already orphaned in Tinybird have no Postgres row left to emit a delete. The `packageRepos` and `repos` datasources are rebuilt from a full Sequin backfill when the column is added, which drops them. `ossPackages_enriched_ds` also gains `deletedAt` and keeps deleted packages, so it is recreated too; the next 02:30 UTC copy refills it.
+
+**Decided**: 2026-12-06
 
 ---
 

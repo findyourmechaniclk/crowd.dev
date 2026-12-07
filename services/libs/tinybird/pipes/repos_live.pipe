@@ -1,0 +1,6 @@
+DESCRIPTION >
+    Live repos: `repos` without soft-deleted rows. Pipes that should skip deleted repos read this instead of `repos` (ADR-0001, packages/repos/package_repos soft delete). No FINAL: until Tinybird merges a row's versions, an older live version of a deleted repo can still appear.
+
+NODE repos_live_node
+SQL >
+    SELECT * FROM repos WHERE isNull (deletedAt)

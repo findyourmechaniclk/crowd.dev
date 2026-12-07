@@ -1,0 +1,6 @@
+DESCRIPTION >
+    Live package→repo links: `packageRepos` without soft-deleted rows. Pipes that should skip deleted links read this instead of `packageRepos` (ADR-0001, packages/repos/package_repos soft delete). No FINAL: until Tinybird merges a row's versions, an older live version of a deleted link can still appear.
+
+NODE packageRepos_live_node
+SQL >
+    SELECT * FROM packageRepos WHERE isNull (deletedAt)

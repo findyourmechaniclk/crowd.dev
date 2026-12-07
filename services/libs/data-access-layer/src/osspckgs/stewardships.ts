@@ -626,7 +626,7 @@ export async function listMyPackages(
   const filterLaterals = `
     LEFT JOIN LATERAL (
       SELECT r.scorecard_score
-      FROM package_repos pr
+      FROM package_repos_live pr
       JOIN repos r ON r.id = pr.repo_id
       WHERE pr.package_id = p.id
       ${bestRepoLinkOrderBy('pr')}

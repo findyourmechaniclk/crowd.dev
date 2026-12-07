@@ -27,7 +27,7 @@ export function bestRepoLinkOrderBy(alias: string): string {
 // Best repo link for a package. Expects a `packages p` in the outer FROM clause.
 export const BEST_REPO_LINK_JOIN = `LEFT JOIN LATERAL (
       SELECT pr2.repo_id, ROUND(pr2.confidence, 2) AS confidence
-      FROM package_repos pr2
+      FROM package_repos_live pr2
       WHERE pr2.package_id = p.id
       ${bestRepoLinkOrderBy('pr2')}
       LIMIT 1

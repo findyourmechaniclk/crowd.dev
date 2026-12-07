@@ -81,7 +81,7 @@ describe('findMemberContributorsPackage', () => {
     const { method, query, params } = calls[0]
     expect(method).toBe('selectOneOrNone')
     expect(query).toContain('FROM packages p')
-    expect(query).toContain('package_repos pr2')
+    expect(query).toContain('package_repos_live pr2')
     expect(query).toContain(
       'EXISTS (SELECT 1 FROM repo_contributors rc WHERE rc.repo_id = pr.repo_id)',
     )

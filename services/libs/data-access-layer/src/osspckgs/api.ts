@@ -337,7 +337,7 @@ export async function getPackageStatusCounts(
     ) ap_severity ON true
     LEFT JOIN LATERAL (
       SELECT r.scorecard_score
-      FROM package_repos pr
+      FROM package_repos_live pr
       JOIN repos r ON r.id = pr.repo_id
       WHERE pr.package_id = p.id
       ${bestRepoLinkOrderBy('pr')}
@@ -518,7 +518,7 @@ export async function listPackagesForApi(
     ) ap_severity ON true
     LEFT JOIN LATERAL (
       SELECT r.scorecard_score
-      FROM package_repos pr
+      FROM package_repos_live pr
       JOIN repos r ON r.id = pr.repo_id
       WHERE pr.package_id = p.id
       ${bestRepoLinkOrderBy('pr')}
@@ -974,7 +974,7 @@ export async function listPackagesForScatter(
     ) ap_counts ON true
     LEFT JOIN LATERAL (
       SELECT r.scorecard_score
-      FROM package_repos pr
+      FROM package_repos_live pr
       JOIN repos r ON r.id = pr.repo_id
       WHERE pr.package_id = p.id
       ${bestRepoLinkOrderBy('pr')}
@@ -1202,7 +1202,7 @@ export async function getReportingProtocolByPurl(
     FROM packages p
     JOIN LATERAL (
       SELECT pr2.repo_id
-      FROM package_repos pr2
+      FROM package_repos_live pr2
       WHERE pr2.package_id = p.id
       ${bestRepoLinkOrderBy('pr2')}
       LIMIT 1
@@ -1234,7 +1234,7 @@ export async function getReportingProtocolsByPurls(
     FROM packages p
     JOIN LATERAL (
       SELECT pr2.repo_id
-      FROM package_repos pr2
+      FROM package_repos_live pr2
       WHERE pr2.package_id = p.id
       ${bestRepoLinkOrderBy('pr2')}
       LIMIT 1

@@ -84,6 +84,10 @@ Temporal namespace, so the API starts these workflows with a separate client
   advisory and dependency datasources (security); `project_insights_impact_breakdown_copy` uses
   `packageRepos` and `ossPackages_enriched_ds`. `packageRepos` is what ties a package to a
   repository an Insights project tracks.
+- Deletes in `packages`, `repos` and `package_repos` are soft (`deleted_at`), because Tinybird
+  never sees a hard delete. The datasources keep deleted rows; the score pipes read the `*_live` pipes, and Postgres readers of `package_repos` read the `package_repos_live` view.
+  Only `package_repos` is soft-deleted today; Postgres readers of `packages` and `repos` don't
+  filter the column yet (ADR-0001, "packages, repos and package_repos soft delete").
 - Member contributor reports work out each contributor's organization from CDP's affiliations
   (read from the CDP database), the email domain and the GitHub company field, keep the best match,
   and cache it per identity in `packages-db` (`identity_affiliations`, a derived cache, not CDP

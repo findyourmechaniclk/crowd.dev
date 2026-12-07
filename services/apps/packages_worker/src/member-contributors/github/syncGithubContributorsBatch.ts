@@ -77,7 +77,7 @@ export async function selectGithubContributorRepos(
     WHERE r.host = 'github'
       AND (r.github_contributors_checked_at IS NULL OR r.github_contributors_checked_at < $(recheckBefore))
       AND EXISTS (
-        SELECT 1 FROM package_repos pr
+        SELECT 1 FROM package_repos_live pr
         JOIN packages p ON p.id = pr.package_id AND p.is_critical
         WHERE pr.repo_id = r.id
       )
